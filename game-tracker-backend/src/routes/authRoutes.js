@@ -9,6 +9,8 @@ const authController = new AuthController();
 
 router.post('/register', registerValidator, validate, authController.register);
 router.post('/login', loginValidator, validate, authController.login);
+router.post('/refresh', authController.refresh);
+router.post('/logout', authController.logout);
 router.get('/me', protect, authController.getMe);
 
 module.exports = router;
