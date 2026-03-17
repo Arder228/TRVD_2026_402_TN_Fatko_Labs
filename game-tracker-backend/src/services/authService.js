@@ -1,4 +1,6 @@
 const UserRepository = require('../repositories/UserRepository');
+const RefreshToken = require('../models/RefreshToken');
+const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
@@ -33,26 +35,41 @@ class AuthService {
 
     async login(email, password) {
         const user = await this.userRepository.findByEmail(email);
-        if (!user) {
-            throw new Error('Invalid credentials');
-        }
+        if (!user) throw new Error('Invalid credentials');
+        if (user.isBlocked) throw new Error('Your account has been blocked');
 
-        if (user.isBlocked) {
-            throw new Error('Your account has been blocked');
-        }
+        const isValid = await bcrypt.compare(password, user.passwordHash);
+        if (!isValid) throw new Error('Invalid credentials');
 
-        const isValidPassword = await bcrypt.compare(password, user.passwordHash);
-        if (!isValidPassword) {
-            throw new Error('Invalid credentials');
-        }
-
-        const token = jwt.sign(
+        const accessToken = jwt.sign(
             { userId: user._id, email: user.email, roles: user.roles },
             process.env.JWT_SECRET,
-            { expiresIn: '7d' }
+            { expiresIn: '15m' }
         );
 
-        return { user, token };
+        const refreshToken = await RefreshToken.createToken(user._id);
+
+        return { user, accessToken, refreshToken };
+    }
+
+    async refreshAccessToken(refreshTokenValue) {
+        const tokenDoc = await RefreshToken.findValidToken(refreshTokenValue);
+        if (!tokenDoc) throw new Error('Invalid or expired refresh token');
+
+        const user = tokenDoc.userId;
+
+        const newAccessToken = jwt.sign(
+            { userId: user._id, email: user.email, roles: user.roles },
+            process.env.JWT_SECRET,
+            { expiresIn: '15m' }
+        );
+
+        return { accessToken: newAccessToken };
+    }
+
+    async logout(refreshTokenValue) {
+        const tokenHash = crypto.createHash('sha256').update(refreshTokenValue).digest('hex');
+        await RefreshToken.findOneAndDelete({ token: tokenHash });
     }
 
     async verifyToken(token) {
