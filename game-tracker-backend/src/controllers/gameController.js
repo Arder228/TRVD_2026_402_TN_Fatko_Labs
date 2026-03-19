@@ -38,16 +38,17 @@ class GameController {
      */
     getAllGames = async (req, res, next) => {
         try {
-            const { genre, minRating, year, search } = req.query;
+            const page = parseInt(req.query.page) || 1;
+            const limit = parseInt(req.query.limit) || 9;
+            const filters = {
+                genre: req.query.genre,
+                minRating: req.query.minRating,
+                year: req.query.year,
+                search: req.query.search
+            };
 
-            if (search) {
-                const games = await this.gameService.searchGames(search);
-                return res.json(games);
-            }
-
-            const filters = { genre, minRating, year };
-            const games = await this.gameService.getAllGames(filters);
-            res.json(games);
+            const result = await this.gameService.getGamesWithPagination(filters, page, limit);
+            res.json(result);
         } catch (error) {
             next(error);
         }

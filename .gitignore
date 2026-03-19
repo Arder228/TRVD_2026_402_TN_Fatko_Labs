@@ -5,3 +5,9 @@ build/
 .DS_Store
 /.vs
 *.json
+*.png
+*.txt
+*.md
+*.ico
+*.svg
+game-tracker-backend/.vs
